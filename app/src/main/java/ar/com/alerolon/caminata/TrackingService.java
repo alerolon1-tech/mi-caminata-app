@@ -47,7 +47,7 @@ public class TrackingService extends Service implements LocationListener {
     // estado del GPS
     long lastFix = 0;
     double lastAcc = 99, lastPtRt = 0;
-    boolean lostNotified = false;
+    boolean lostNotified = false, reinicioAuto = false, sinSenalLog = false;
     int okN, rejAcc, rejNear, rejJump, fixes;
 
     private LocationManager lm;
@@ -84,27 +84,43 @@ public class TrackingService extends Service implements LocationListener {
         Notifier.canales(this);
         String a = in == null ? A_RESTORE : in.getAction();
         if (a == null) a = A_START;
-        switch (a) {
-            case A_START:
-                if (!active) comenzar(false);
-                else if (!corriendo) reanudar();
-                break;
-            case A_RESTORE:
-                if (!active) comenzar(true);
-                break;
-            case A_PAUSE:
-                pausar();
-                break;
-            case A_RESUME:
-                reanudar();
-                break;
-            case A_STOP:
-                terminar(in == null || in.getBooleanExtra(X_GUARDAR, true));
-                break;
-            default:
-                break;
+        if (in == null) {
+            reinicioAuto = true;
+            Diag.log(this, "ATENCIÓN: el sistema reinició el registro por su cuenta (la app estaba cerrada)");
+        } else {
+            reinicioAuto = false;
+        }
+        try {
+            switch (a) {
+                case A_START:
+                    if (!active) comenzar(false);
+                    else if (!corriendo) reanudar();
+                    break;
+                case A_RESTORE:
+                    if (!active) comenzar(true);
+                    break;
+                case A_PAUSE:
+                    pausar();
+                    break;
+                case A_RESUME:
+                    reanudar();
+                    break;
+                case A_STOP:
+                    terminar(in == null || in.getBooleanExtra(X_GUARDAR, true));
+                    break;
+                default:
+                    break;
+            }
+        } catch (Throwable t) {
+            Diag.log(this, "ERROR al procesar la orden " + a + ": " + App.recortar(App.trazaDe(t), 1500));
         }
         return START_STICKY;
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        Diag.log(this, "Servicio creado");
     }
 
     private void comenzar(boolean restaurar) {
@@ -144,6 +160,9 @@ public class TrackingService extends Service implements LocationListener {
             return true;
         } catch (Exception e) {
             Diag.log(this, "No pude pasar a primer plano: " + e);
+            Notifier.aviso(this, "Se interrumpió el registro",
+                    "Abrí Mi Caminata y tocá Retomar para seguir con tu caminata.",
+                    "Atención. Se interrumpió el registro de la caminata.");
             return false;
         }
     }
@@ -155,13 +174,30 @@ public class TrackingService extends Service implements LocationListener {
         brk = true;
         lastFix = 0;
         lostNotified = false;
+        sinSenalLog = false;
+        fixes = 0;
         lastLogMs = seg;
         adquirirWl();
         pedirGps();
         h.removeCallbacks(ticker);
         h.postDelayed(ticker, 1000);
         actualizarNotif();
-        Diag.log(this, "Registro activo (GPS " + (gpsPrendido() ? "prendido" : "APAGADO en el celular") + ")");
+        Diag.log(this, "Registro activo · " + proveedores()
+                + (reinicioAuto ? " · INICIO AUTOMÁTICO del sistema (sin la app a la vista)" : " · iniciado desde la app"));
+    }
+
+    private String proveedores() {
+        try {
+            LocationManager m = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+            StringBuilder sb = new StringBuilder("ubicación del celular "
+                    + (Build.VERSION.SDK_INT >= 28 ? (m.isLocationEnabled() ? "sí" : "NO") : "?") + ", proveedores:");
+            for (String p : m.getAllProviders()) {
+                sb.append(' ').append(p).append('=').append(m.isProviderEnabled(p) ? "on" : "off");
+            }
+            return sb.toString();
+        } catch (Throwable e) {
+            return "proveedores: error " + e;
+        }
     }
 
     private void pausar() {
@@ -254,7 +290,23 @@ public class TrackingService extends Service implements LocationListener {
 
     @Override
     public void onLocationChanged(Location l) {
-        lastFix = SystemClock.elapsedRealtime();
+        try {
+            procesarUbicacion(l);
+        } catch (Throwable t) {
+            Diag.log(this, "ERROR al procesar una ubicación: " + App.recortar(App.trazaDe(t), 1200));
+        }
+    }
+
+    private void procesarUbicacion(Location l) {
+        long ahora = SystemClock.elapsedRealtime();
+        if (fixes == 0) {
+            Diag.log(this, "Primera señal GPS a los " + (ahora - seg) / 1000 + " s de empezar (precisión "
+                    + (int) l.getAccuracy() + " m)");
+        } else if (sinSenalLog) {
+            Diag.log(this, "Señal GPS recuperada tras " + (ahora - lastFix) / 1000 + " s sin señal");
+        }
+        sinSenalLog = false;
+        lastFix = ahora;
         lastAcc = l.getAccuracy();
         lostNotified = false;
         fixes++;
@@ -328,8 +380,26 @@ public class TrackingService extends Service implements LocationListener {
     /* ---------- reloj, avisos y guardado ---------- */
 
     private void tick() {
+        try {
+            tickInterno();
+        } catch (Throwable t) {
+            Diag.log(this, "ERROR en el reloj interno: " + App.recortar(App.trazaDe(t), 1500));
+        }
+    }
+
+    private void tickInterno() {
         if (!corriendo) return;
         long now = SystemClock.elapsedRealtime();
+        if (!sinSenalLog && lastFix > 0 && now - lastFix > 60000) {
+            sinSenalLog = true;
+            Diag.log(this, "Se perdió la señal GPS (última hace " + (now - lastFix) / 1000 + " s)");
+        }
+        if (reinicioAuto && lastFix == 0 && now - seg > 45000) {
+            reinicioAuto = false;
+            Notifier.aviso(this, "El registro se interrumpió",
+                    "Android reinició el registro y el GPS no responde. Abrí Mi Caminata y tocá Retomar.",
+                    "Atención. El registro se interrumpió. Abrí la aplicación para retomar.");
+        }
         int iv = Cfg.intervalo(this);
         if (iv > 0) {
             int n = (int) (elapsed() / (iv * 60000L));
