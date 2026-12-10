@@ -31,7 +31,7 @@ final class RouteView extends View {
         linea.setStrokeWidth(4 * d);
         linea.setStrokeCap(Paint.Cap.ROUND);
         linea.setStrokeJoin(Paint.Join.ROUND);
-        linea.setColor(0xFFD7261E);
+        linea.setColor(0xFFC84B0B);
         borde.setStyle(Paint.Style.STROKE);
         borde.setStrokeWidth(2 * d);
         borde.setColor(0xFFFFFFFF);

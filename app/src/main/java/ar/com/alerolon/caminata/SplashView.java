@@ -10,7 +10,7 @@ import android.view.View;
 
 /** Pantalla de bienvenida: un mapa de manzanas de colores con el marcador. Se dibuja a mano, sin imágenes. */
 final class SplashView extends View {
-    private static final int R = 0xFFD7261E, R2 = 0xFFB3201A, Y = 0xFFFFC107, O = 0xFFF26B1D, BR = 0xFF2A1710,
+    private static final int R = 0xFFC84B0B, R2 = 0xFFA63A08, Y = 0xFFFFC107, O = 0xFFF26B1D, BR = 0xFF2A1710,
             CR = 0xFFFFF4D6, G = 0xFF2E9E4F, B = 0xFF29A3D9;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();

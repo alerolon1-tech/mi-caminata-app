@@ -37,8 +37,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends Activity {
-    // Paleta: rojo (principal), marrón oscuro (títulos y barras), crema (fondo), naranja y amarillo (acentos)
-    static final int PET = 0xFFD7261E, PET2 = 0xFF2A1710, ARENA = 0xFFFFF4D6, NAR = 0xFFF26B1D,
+    // Paleta: naranja quemado (principal), marrón oscuro (títulos y barras), crema (fondo), naranja y amarillo (acentos)
+    static final int PET = 0xFFC84B0B, PET2 = 0xFF2A1710, ARENA = 0xFFFFF4D6, NAR = 0xFFF26B1D,
             CIR = 0xFF2A1710, INK = 0xFF2A1710, INK2 = 0xFF5E4B40, BLANCO = 0xFFFFFFFF;
     static final int TAB_TXT = 0xFFEBD9C4;
     static final int[] VALORES = {5, 10, 15, 20, 30, 0};
@@ -328,7 +328,7 @@ public class MainActivity extends Activity {
         c.addView(rv2, p);
         detMaps = btn("Ver recorrido en Google Maps", PET, BLANCO, 0, v -> { if (detUrl != null) abrirUrl(detUrl); });
         agregar(c, detMaps, 14);
-        agregar(c, btn("Borrar esta caminata", BLANCO, 0xFFB3261E, 0xFFB3261E, v -> confirmarBorrarCaminata()), 10);
+        agregar(c, btn("Borrar esta caminata", BLANCO, 0xFF8C2F0A, 0xFF8C2F0A, v -> confirmarBorrarCaminata()), 10);
         TextView nota = tv("El trazado de arriba es el recorrido real que midió el GPS. En Google Maps se ve aproximado, porque lo ajusta a las calles.", 14, INK2, false);
         agregar(c, nota, 10);
         return scroll(c);
@@ -379,7 +379,7 @@ public class MainActivity extends Activity {
                         "Así te voy a avisar mientras caminás.")), 14);
         agregar(c, btn("Permitir sin restricciones de batería", BLANCO, PET2, PET, v -> pedirBateria()), 10);
         agregar(c, btn("Ver diagnóstico", BLANCO, PET2, PET, v -> verDiagnostico()), 10);
-        agregar(c, btn("Borrar todo el historial", BLANCO, 0xFFB3261E, 0xFFB3261E, v -> confirmarBorrarTodo()), 10);
+        agregar(c, btn("Borrar todo el historial", BLANCO, 0xFF8C2F0A, 0xFF8C2F0A, v -> confirmarBorrarTodo()), 10);
         TextView nota = tv("Todo queda guardado solo en este celular. No se envía nada a ningún lado.", 14, INK2, false);
         agregar(c, nota, 12);
         return scroll(c);
@@ -766,7 +766,7 @@ public class MainActivity extends Activity {
     private String cabecera() {
         boolean loc = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
         boolean notif = getSystemService(NotificationManager.class).areNotificationsEnabled();
-        return "Mi Caminata 1.4 · " + Build.MANUFACTURER + " " + Build.MODEL
+        return "Mi Caminata 1.5 · " + Build.MANUFACTURER + " " + Build.MODEL
                 + " · Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")"
                 + "\nPermiso de ubicación: " + (loc ? "sí" : "NO")
                 + " · GPS del celular: " + (gpsPrendido() ? "prendido" : "APAGADO")
