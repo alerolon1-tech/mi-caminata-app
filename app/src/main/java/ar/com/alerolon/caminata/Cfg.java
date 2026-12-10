@@ -16,6 +16,9 @@ final class Cfg {
     static boolean voz(Context c) { return sp(c).getBoolean("voz", true); }
     static boolean notif(Context c) { return sp(c).getBoolean("notif", true); }
 
+    static String playlist(Context c) { return sp(c).getString("playlist", ""); }
+    static void setPlaylist(Context c, String v) { sp(c).edit().putString("playlist", v).apply(); }
+
     static void setIntervalo(Context c, int v) { sp(c).edit().putInt("intervalo", v).apply(); }
     static void setVibra(Context c, boolean v) { sp(c).edit().putBoolean("vibra", v).apply(); }
     static void setVoz(Context c, boolean v) { sp(c).edit().putBoolean("voz", v).apply(); }

@@ -25,6 +25,7 @@ import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -60,6 +61,7 @@ public class MainActivity extends Activity {
     // ajustes
     private Spinner spInt;
     private CheckBox cbVib, cbVoz, cbNot;
+    private EditText etPlaylist;
     private boolean cargandoAjustes = false;
 
     private String vista = "caminar";
@@ -241,6 +243,7 @@ public class MainActivity extends Activity {
         pt.leftMargin = dp(10);
         botones.addView(bTerminar, pt);
         agregar(c, botones, 14);
+        agregar(c, btn("Abrir mi playlist", BLANCO, PET2, PET, v -> abrirPlaylist()), 10);
 
         tvMapas = tv("Ver dónde estoy en Google Maps", 16, PET, false);
         tvMapas.setPaintFlags(tvMapas.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
@@ -345,6 +348,18 @@ public class MainActivity extends Activity {
         agregar(t, cbVoz, 4);
         agregar(t, cbNot, 4);
         agregar(c, t, 12);
+
+        LinearLayout pl = tarjeta();
+        pl.addView(tv("Mi playlist de Spotify", 17, INK, true));
+        pl.addView(tv("En Spotify tocá Compartir → Copiar enlace, volvé acá y tocá “Pegar el enlace copiado”.", 14, INK2, false));
+        etPlaylist = new EditText(this);
+        etPlaylist.setSingleLine(true);
+        etPlaylist.setHint("https://open.spotify.com/playlist/…");
+        etPlaylist.setTextSize(14);
+        agregar(pl, etPlaylist, 8);
+        agregar(pl, btn("Pegar el enlace copiado", BLANCO, PET2, PET, v -> pegarPlaylist()), 8);
+        agregar(pl, btn("Guardar enlace", PET, BLANCO, 0, v -> guardarPlaylist()), 8);
+        agregar(c, pl, 12);
 
         agregar(c, btn("Probar el aviso", BLANCO, PET2, PET, v ->
                 Notifier.aviso(this, "Aviso de prueba", "Así te voy a avisar mientras caminás.",
@@ -689,6 +704,40 @@ public class MainActivity extends Activity {
 
     /* ================= ajustes y diagnóstico ================= */
 
+    private static boolean enlaceValido(String s) {
+        return s.startsWith("spotify:") || ((s.startsWith("https://") || s.startsWith("http://")) && s.contains("spotify"));
+    }
+
+    private void pegarPlaylist() {
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            ClipData cd = cm.getPrimaryClip();
+            CharSequence t = (cd != null && cd.getItemCount() > 0) ? cd.getItemAt(0).coerceToText(this) : null;
+            if (t == null || t.toString().trim().isEmpty()) { aviso("No hay ningún enlace copiado."); return; }
+            etPlaylist.setText(t.toString().trim());
+        } catch (Exception e) {
+            aviso("No pude leer lo copiado. Pegalo a mano en el campo.");
+        }
+    }
+
+    private void guardarPlaylist() {
+        String s = etPlaylist.getText().toString().trim();
+        if (s.isEmpty()) { Cfg.setPlaylist(this, ""); aviso("Enlace borrado."); return; }
+        if (!enlaceValido(s)) { aviso("Ese enlace no parece de Spotify. Copialo de nuevo desde Compartir → Copiar enlace."); return; }
+        Cfg.setPlaylist(this, s);
+        aviso("Listo, guardé tu playlist.");
+    }
+
+    private void abrirPlaylist() {
+        String s = Cfg.playlist(this);
+        if (s.isEmpty()) {
+            aviso("Primero guardá el enlace de tu playlist en Ajustes.");
+            ir("ajustes");
+            return;
+        }
+        abrirUrl(s);
+    }
+
     private void cargarAjustes() {
         cargandoAjustes = true;
         int iv = Cfg.intervalo(this), pos = 2;
@@ -697,13 +746,14 @@ public class MainActivity extends Activity {
         cbVib.setChecked(Cfg.vibra(this));
         cbVoz.setChecked(Cfg.voz(this));
         cbNot.setChecked(Cfg.notif(this));
+        etPlaylist.setText(Cfg.playlist(this));
         cargandoAjustes = false;
     }
 
     private String cabecera() {
         boolean loc = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
         boolean notif = getSystemService(NotificationManager.class).areNotificationsEnabled();
-        return "Mi Caminata 1.2 · " + Build.MANUFACTURER + " " + Build.MODEL
+        return "Mi Caminata 1.3 · " + Build.MANUFACTURER + " " + Build.MODEL
                 + " · Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")"
                 + "\nPermiso de ubicación: " + (loc ? "sí" : "NO")
                 + " · GPS del celular: " + (gpsPrendido() ? "prendido" : "APAGADO")
