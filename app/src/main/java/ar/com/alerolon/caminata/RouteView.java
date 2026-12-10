@@ -31,11 +31,11 @@ final class RouteView extends View {
         linea.setStrokeWidth(4 * d);
         linea.setStrokeCap(Paint.Cap.ROUND);
         linea.setStrokeJoin(Paint.Join.ROUND);
-        linea.setColor(0xFF12505C);
+        linea.setColor(0xFFD7261E);
         borde.setStyle(Paint.Style.STROKE);
         borde.setStrokeWidth(2 * d);
         borde.setColor(0xFFFFFFFF);
-        texto.setColor(0xFF51605F);
+        texto.setColor(0xFF5E4B40);
         texto.setTextSize(16 * d);
         texto.setTextAlign(Paint.Align.CENTER);
     }
@@ -79,7 +79,7 @@ final class RouteView extends View {
         relleno.setColor(0xFF1E7A4C);
         c.drawCircle((float) (ox + (f[1] - minLon) * kx * sc), (float) (oy + (maxLat - f[0]) * sc), 7 * d, relleno);
         float lx = (float) (ox + (l[1] - minLon) * kx * sc), ly = (float) (oy + (maxLat - l[0]) * sc);
-        relleno.setColor(0xFFC85A17);
+        relleno.setColor(0xFFF26B1D);
         c.drawCircle(lx, ly, 8 * d, relleno);
         c.drawCircle(lx, ly, 8 * d, borde);
     }

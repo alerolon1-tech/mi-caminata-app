@@ -37,8 +37,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends Activity {
-    static final int PET = 0xFF12505C, PET2 = 0xFF0D3B44, ARENA = 0xFFF6EFE4, NAR = 0xFFC85A17,
-            CIR = 0xFF7A2E55, INK = 0xFF1D2A2C, INK2 = 0xFF51605F, BLANCO = 0xFFFFFFFF;
+    // Paleta: rojo (principal), marrón oscuro (títulos y barras), crema (fondo), naranja y amarillo (acentos)
+    static final int PET = 0xFFD7261E, PET2 = 0xFF2A1710, ARENA = 0xFFFFF4D6, NAR = 0xFFF26B1D,
+            CIR = 0xFF2A1710, INK = 0xFF2A1710, INK2 = 0xFF5E4B40, BLANCO = 0xFFFFFFFF;
+    static final int TAB_TXT = 0xFFEBD9C4;
     static final int[] VALORES = {5, 10, 15, 20, 30, 0};
     static final String[] ETIQUETAS = {"5 minutos", "10 minutos", "15 minutos", "20 minutos", "30 minutos", "No avisar"};
 
@@ -153,6 +155,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().setStatusBarColor(PET2);
+        getWindow().setNavigationBarColor(PET2);
 
         LinearLayout raiz = columna();
         raiz.setBackgroundColor(ARENA);
@@ -165,7 +168,7 @@ public class MainActivity extends Activity {
         final String[] destinos = {"caminar", "historial", "ajustes"};
         for (int i = 0; i < 3; i++) {
             final String destino = destinos[i];
-            TextView t = tv(nombres[i], 16, 0xFFCFE0E2, true);
+            TextView t = tv(nombres[i], 16, TAB_TXT, true);
             t.setGravity(Gravity.CENTER);
             t.setPadding(0, dp(16), 0, dp(16));
             t.setOnClickListener(v -> ir(destino));
@@ -183,6 +186,16 @@ public class MainActivity extends Activity {
             contenido.addView(v, new FrameLayout.LayoutParams(-1, -1));
         }
         ir("caminar");
+        if (b == null && !TrackingService.activo()) mostrarBienvenida();
+    }
+
+    /** Pantalla de bienvenida de un par de segundos; no se muestra si hay una caminata en marcha. */
+    private void mostrarBienvenida() {
+        final android.view.ViewGroup cont = findViewById(android.R.id.content);
+        final SplashView sv = new SplashView(this);
+        cont.addView(sv, new android.view.ViewGroup.LayoutParams(-1, -1));
+        h.postDelayed(() -> sv.animate().alpha(0f).setDuration(300)
+                .withEndAction(() -> cont.removeView(sv)).start(), 1700);
     }
 
     private ScrollView armarCaminar() {
@@ -393,8 +406,8 @@ public class MainActivity extends Activity {
         String[] ids = {"caminar", "historial", "ajustes"};
         for (int i = 0; i < 3; i++) {
             boolean sel = ids[i].equals(pestana);
-            tabs[i].setTextColor(sel ? BLANCO : 0xFFCFE0E2);
-            tabs[i].setBackgroundColor(sel ? 0xFF0A2E35 : PET2);
+            tabs[i].setTextColor(sel ? BLANCO : TAB_TXT);
+            tabs[i].setBackgroundColor(sel ? PET : PET2);
         }
         if (v.equals("historial")) renderHistorial();
         if (v.equals("ajustes")) cargarAjustes();
@@ -753,7 +766,7 @@ public class MainActivity extends Activity {
     private String cabecera() {
         boolean loc = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
         boolean notif = getSystemService(NotificationManager.class).areNotificationsEnabled();
-        return "Mi Caminata 1.3 · " + Build.MANUFACTURER + " " + Build.MODEL
+        return "Mi Caminata 1.4 · " + Build.MANUFACTURER + " " + Build.MODEL
                 + " · Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")"
                 + "\nPermiso de ubicación: " + (loc ? "sí" : "NO")
                 + " · GPS del celular: " + (gpsPrendido() ? "prendido" : "APAGADO")
