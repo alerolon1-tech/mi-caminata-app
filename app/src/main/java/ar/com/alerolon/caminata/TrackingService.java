@@ -1,5 +1,6 @@
 package ar.com.alerolon.caminata;
 
+import android.app.ActivityManager;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -52,7 +53,7 @@ public class TrackingService extends Service implements LocationListener {
 
     private LocationManager lm;
     private PowerManager.WakeLock wl;
-    private long lastNotifMs, lastSaveMs, lastLogMs;
+    private long lastNotifMs, lastSaveMs, lastLogMs, lastAlarmMs;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
@@ -84,6 +85,9 @@ public class TrackingService extends Service implements LocationListener {
         Notifier.canales(this);
         String a = in == null ? A_RESTORE : in.getAction();
         if (a == null) a = A_START;
+        if (in != null && in.getBooleanExtra("alarma", false)) {
+            Diag.log(this, "El vigilante pidió reiniciar el registro");
+        }
         if (in == null) {
             reinicioAuto = true;
             Diag.log(this, "ATENCIÓN: el sistema reinició el registro por su cuenta (la app estaba cerrada)");
@@ -124,7 +128,7 @@ public class TrackingService extends Service implements LocationListener {
     }
 
     private void comenzar(boolean restaurar) {
-        if (!enPrimerPlano()) { stopSelf(); return; }
+        if (!enPrimerPlano()) { Store.setEnCurso(this, false); Watchdog.cancelar(this); stopSelf(); return; }
         pts.clear();
         if (restaurar) {
             Store.Actual a = Store.cargarActual(this);
@@ -179,11 +183,25 @@ public class TrackingService extends Service implements LocationListener {
         lastLogMs = seg;
         adquirirWl();
         pedirGps();
+        Store.setEnCurso(this, true);
+        Watchdog.armar(this);
+        lastAlarmMs = seg;
         h.removeCallbacks(ticker);
         h.postDelayed(ticker, 1000);
         actualizarNotif();
         Diag.log(this, "Registro activo · " + proveedores()
                 + (reinicioAuto ? " · INICIO AUTOMÁTICO del sistema (sin la app a la vista)" : " · iniciado desde la app"));
+    }
+
+    private String memoria() {
+        try {
+            ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+            ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+            am.getMemoryInfo(mi);
+            return "RAM libre " + (mi.availMem / 1048576) + " MB" + (mi.lowMemory ? " (¡MUY BAJA!)" : "");
+        } catch (Throwable t) {
+            return "";
+        }
     }
 
     private String proveedores() {
@@ -204,6 +222,8 @@ public class TrackingService extends Service implements LocationListener {
         if (!active || !corriendo) return;
         acum = elapsed();
         corriendo = false;
+        Store.setEnCurso(this, false);
+        Watchdog.cancelar(this);
         detenerGps();
         liberarWl();
         h.removeCallbacks(ticker);
@@ -213,6 +233,8 @@ public class TrackingService extends Service implements LocationListener {
     }
 
     private void terminar(boolean guardar) {
+        Store.setEnCurso(this, false);
+        Watchdog.cancelar(this);
         if (!active) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return; }
         long dur = elapsed();
         detenerGps();
@@ -416,13 +438,17 @@ public class TrackingService extends Service implements LocationListener {
                     "Hace más de 2 minutos que no recibo tu ubicación. Si estás bajo techo o el GPS está apagado, el registro se corta.",
                     "Atención. Perdí la señal del GPS.");
         }
+        if (now - lastAlarmMs >= 30000) {
+            lastAlarmMs = now;
+            Watchdog.armar(this);
+        }
         if (now - lastNotifMs >= 10000) actualizarNotif();
         if (now - lastSaveMs >= 15000) guardarActual();
         if (now - lastLogMs >= 60000) {
             lastLogMs = now;
             Diag.log(this, "Registro OK · " + Util.fT(elapsed()) + " · " + (int) d + " m · puntos=" + pts.size()
                     + " · último GPS hace " + (lastFix == 0 ? "-" : String.valueOf((now - lastFix) / 1000)) + " s"
-                    + " (precisión " + (int) lastAcc + " m) · recibidos=" + fixes
+                    + " (precisión " + (int) lastAcc + " m) · " + memoria() + " · recibidos=" + fixes
                     + " · descartados: imprecisos=" + rejAcc + " muy cerca=" + rejNear + " saltos=" + rejJump);
         }
     }

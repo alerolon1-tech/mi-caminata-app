@@ -21,7 +21,8 @@ final class Voz implements TextToSpeech.OnInitListener {
             .build();
     private TextToSpeech tts;
     private boolean listo, fallo;
-    private String pendiente;
+    private String pendiente, ultimoId;
+    private int contador;
     private AudioFocusRequest foco;
 
     static synchronized void decir(Context c, String texto) {
@@ -51,8 +52,8 @@ final class Voz implements TextToSpeech.OnInitListener {
             tts.setSpeechRate(0.95f);
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String id) { }
-                @Override public void onDone(String id) { soltarFoco(); }
-                @Override public void onError(String id) { soltarFoco(); }
+                @Override public void onDone(String id) { terminoDeHablar(id); }
+                @Override public void onError(String id) { terminoDeHablar(id); }
             });
             listo = true;
             if (pendiente != null) {
@@ -70,9 +71,28 @@ final class Voz implements TextToSpeech.OnInitListener {
             foco = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
                     .setAudioAttributes(attrs).build();
             am.requestAudioFocus(foco);
-            tts.speak(texto, TextToSpeech.QUEUE_FLUSH, null, "aviso");
+            ultimoId = "aviso" + (++contador);
+            tts.speak(texto, TextToSpeech.QUEUE_FLUSH, null, ultimoId);
         } catch (Exception e) {
             Diag.log(ctx, "Error al hablar: " + e);
+        }
+    }
+
+    /** Al terminar el último aviso se libera el motor de voz, que consume bastante memoria. */
+    private void terminoDeHablar(String id) {
+        soltarFoco();
+        synchronized (this) {
+            if (id == null || !id.equals(ultimoId)) return;
+        }
+        synchronized (Voz.class) {
+            if (inst == this) inst = null;
+        }
+        synchronized (this) {
+            try {
+                if (tts != null) tts.shutdown();
+            } catch (Exception ignorar) { }
+            tts = null;
+            listo = false;
         }
     }
 

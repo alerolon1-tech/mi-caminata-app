@@ -120,6 +120,16 @@ final class Store {
 
     static synchronized void borrarActual(Context c) {
         new File(c.getFilesDir(), ACTUAL).delete();
+        setEnCurso(c, false);
+    }
+
+    /** Marca si hay una caminata registrándose (lo consulta el vigilante cuando la app está cerrada). */
+    static void setEnCurso(Context c, boolean v) {
+        c.getSharedPreferences("estado", Context.MODE_PRIVATE).edit().putBoolean("en_curso", v).apply();
+    }
+
+    static boolean enCurso(Context c) {
+        return c.getSharedPreferences("estado", Context.MODE_PRIVATE).getBoolean("en_curso", false);
     }
 
     /** Convierte la caminata sin terminar en una caminata guardada. Devuelve su id, o 0 si no había. */
