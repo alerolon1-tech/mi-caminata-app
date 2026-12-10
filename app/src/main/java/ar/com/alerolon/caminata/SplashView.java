@@ -10,7 +10,7 @@ import android.view.View;
 
 /** Pantalla de bienvenida: un mapa de manzanas de colores con el marcador. Se dibuja a mano, sin imágenes. */
 final class SplashView extends View {
-    private static final int R = 0xFFC84B0B, R2 = 0xFFA63A08, Y = 0xFFFFC107, O = 0xFFF26B1D, BR = 0xFF2A1710,
+    private static final int R = 0xFFC84B0B, R2 = 0xFFA63A08, Y = 0xFFFFC107, O = 0xFFF26B1D, BR = 0xFFA63A08,
             CR = 0xFFFFF4D6, G = 0xFF2E9E4F, B = 0xFF29A3D9;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -41,13 +41,38 @@ final class SplashView extends View {
         c.drawOval(rf, p);
     }
 
+    /** Una pisada de zapatilla: planta y talón. Se dibuja en las coordenadas del marcador. */
+    private void pisada(Canvas c, float tx, float ty, float rot) {
+        Path f = new Path();
+        f.moveTo(-11, -4);
+        f.cubicTo(-11, -16, -5, -22, 1, -22);
+        f.cubicTo(8, -22, 12, -15, 12, -5);
+        f.cubicTo(12, 3, 9, 10, 6, 14);
+        f.lineTo(-5, 14);
+        f.cubicTo(-9, 10, -11, 3, -11, -4);
+        f.close();
+        Path t = new Path();
+        t.moveTo(-6, 18);
+        t.lineTo(6, 18);
+        t.cubicTo(7, 24, 6.5f, 31, 0, 32);
+        t.cubicTo(-6.5f, 31, -7, 24, -6, 18);
+        t.close();
+        c.save();
+        c.translate(tx, ty);
+        c.rotate(rot);
+        c.scale(0.7f, 0.7f);
+        c.drawPath(f, p);
+        c.drawPath(t, p);
+        c.restore();
+    }
+
     private void marcador(Canvas c, float x, float y, float s) {
         path.reset();
         path.moveTo(0, 40);
         path.cubicTo(-34, 4, -30, -38, 0, -38);
         path.cubicTo(30, -38, 34, 4, 0, 40);
         path.close();
-        oval(c, x, y + 43 * s, 16 * s, 4.2f * s, 0x4D2A1710);
+        oval(c, x, y + 43 * s, 16 * s, 4.2f * s, 0x4D8C2F0A);
         p.setStyle(Paint.Style.FILL);
         c.save();
         c.translate(x, y);
@@ -63,14 +88,12 @@ final class SplashView extends View {
         c.restore();
         circ(c, x, y - 10 * s, 19 * s, Y);
         c.save();
-        c.translate(x, y - 17 * s);
+        c.translate(x, y - 10 * s);
         c.scale(0.56f * s, 0.56f * s);
-        oval(c, 0, 6, 8.5f, 13, R);
-        oval(c, 0, 25, 6, 6.5f, R);
-        circ(c, -6.5f, -12, 2.8f, R);
-        circ(c, -2, -15.5f, 2.8f, R);
-        circ(c, 3, -15.5f, 2.8f, R);
-        circ(c, 7.5f, -12, 2.8f, R);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(R);
+        pisada(c, -10, 10, -8);
+        pisada(c, 10, -8, 8);
         c.restore();
     }
 

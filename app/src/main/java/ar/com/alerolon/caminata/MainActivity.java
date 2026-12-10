@@ -37,10 +37,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends Activity {
-    // Paleta: naranja quemado (principal), marrón oscuro (títulos y barras), crema (fondo), naranja y amarillo (acentos)
-    static final int PET = 0xFFC84B0B, PET2 = 0xFF2A1710, ARENA = 0xFFFFF4D6, NAR = 0xFFF26B1D,
-            CIR = 0xFF2A1710, INK = 0xFF2A1710, INK2 = 0xFF5E4B40, BLANCO = 0xFFFFFFFF;
-    static final int TAB_TXT = 0xFFEBD9C4;
+    // Paleta: naranja quemado (principal), naranja profundo (barras y títulos), crema (fondo), naranja y amarillo (acentos)
+    static final int PET = 0xFFC84B0B, PET2 = 0xFFA63A08, ARENA = 0xFFFFF4D6, NAR = 0xFFF26B1D,
+            CIR = 0xFFA63A08, INK = 0xFF4A2616, INK2 = 0xFF5E4B40, BLANCO = 0xFFFFFFFF;
+    static final int TAB_TXT = 0xFFFFF4D6, TAB_ON = 0xFFFFC107;
     static final int[] VALORES = {5, 10, 15, 20, 30, 0};
     static final String[] ETIQUETAS = {"5 minutos", "10 minutos", "15 minutos", "20 minutos", "30 minutos", "No avisar"};
 
@@ -406,8 +406,8 @@ public class MainActivity extends Activity {
         String[] ids = {"caminar", "historial", "ajustes"};
         for (int i = 0; i < 3; i++) {
             boolean sel = ids[i].equals(pestana);
-            tabs[i].setTextColor(sel ? BLANCO : TAB_TXT);
-            tabs[i].setBackgroundColor(sel ? PET : PET2);
+            tabs[i].setTextColor(sel ? INK : TAB_TXT);
+            tabs[i].setBackgroundColor(sel ? TAB_ON : PET2);
         }
         if (v.equals("historial")) renderHistorial();
         if (v.equals("ajustes")) cargarAjustes();
@@ -766,7 +766,7 @@ public class MainActivity extends Activity {
     private String cabecera() {
         boolean loc = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
         boolean notif = getSystemService(NotificationManager.class).areNotificationsEnabled();
-        return "Mi Caminata 1.5 · " + Build.MANUFACTURER + " " + Build.MODEL
+        return "Mi Caminata 1.6 · " + Build.MANUFACTURER + " " + Build.MODEL
                 + " · Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")"
                 + "\nPermiso de ubicación: " + (loc ? "sí" : "NO")
                 + " · GPS del celular: " + (gpsPrendido() ? "prendido" : "APAGADO")
