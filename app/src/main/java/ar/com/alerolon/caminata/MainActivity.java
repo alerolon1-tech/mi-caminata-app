@@ -11,6 +11,8 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.location.Location;
+import android.location.LocationListener;
 import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
@@ -18,6 +20,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
@@ -69,6 +72,11 @@ public class MainActivity extends Activity {
     private String vista = "caminar";
     private boolean estabaActiva = false;
     private int ultimoN = -1, ultimoEstado = -1;
+    // GPS "previo": busca señal mientras la pantalla Caminar está abierta, antes de empezar
+    private LocationManager lmPrevio;
+    private LocationListener escuchaPrevia;
+    private long previoMs = 0, previoInicioMs = 0;
+    private float previoAcc = -1;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
@@ -224,6 +232,7 @@ public class MainActivity extends Activity {
 
         tvGps = tv("GPS apagado", 16, INK, true);
         tvGps.setPadding(dp(14), dp(10), dp(14), dp(10));
+        tvGps.setOnClickListener(v -> tocarEstadoGps());
         agregar(c, tvGps, 12);
 
         tvReloj = tv("00:00", 60, PET2, true);
@@ -428,6 +437,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         h.removeCallbacks(ticker);
+        detenerPrevia();
         super.onPause();
     }
 
@@ -459,8 +469,14 @@ public class MainActivity extends Activity {
         cardRec.setVisibility(hayRec ? View.VISIBLE : View.GONE);
         cardBat.setVisibility(!act && !sinRestriccionesBateria() ? View.VISIBLE : View.GONE);
 
-        int est = act ? s.gpsEstado() : 0;
-        setChip(est, act ? s.gpsTexto() : "GPS apagado");
+        if (act) {
+            detenerPrevia();
+            setChip(s.gpsEstado(), s.gpsTexto());
+        } else if (!"caminar".equals(vista)) {
+            detenerPrevia();
+        } else {
+            estadoPrevio();
+        }
 
         long e = act ? s.elapsed() : 0;
         double d = act ? s.d : 0;
@@ -493,6 +509,78 @@ public class MainActivity extends Activity {
         if (!texto.contentEquals(tvGps.getText())) tvGps.setText(texto);
     }
 
+    private boolean permisoUbicacion() {
+        return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Estado del GPS antes de empezar: busca señal sola y avisa cuando está lista. */
+    private void estadoPrevio() {
+        if (!permisoUbicacion()) {
+            detenerPrevia();
+            setChip(0, "Falta el permiso de ubicación. Tocá acá para darlo");
+            return;
+        }
+        if (!gpsPrendido()) {
+            detenerPrevia();
+            setChip(0, "GPS apagado. Tocá acá para prenderlo");
+            return;
+        }
+        iniciarPrevia();
+        long hace = previoMs == 0 ? Long.MAX_VALUE : SystemClock.elapsedRealtime() - previoMs;
+        if (hace > 10000) setChip(1, "Buscando señal GPS… puede tardar un minuto");
+        else if (previoAcc <= 35) setChip(2, "GPS listo · precisión " + Math.round(previoAcc) + " m");
+        else setChip(1, "Señal GPS débil · precisión " + Math.round(previoAcc) + " m");
+    }
+
+    private void tocarEstadoGps() {
+        TrackingService s = TrackingService.inst;
+        if (s != null && s.active) return;
+        if (!permisoUbicacion()) {
+            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION}, 2);
+        } else if (!gpsPrendido()) {
+            startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+        }
+    }
+
+    private void iniciarPrevia() {
+        if (escuchaPrevia != null) return;
+        try {
+            lmPrevio = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+            escuchaPrevia = new LocationListener() {
+                @Override public void onLocationChanged(Location l) {
+                    if (previoMs == 0) {
+                        Diag.log(MainActivity.this, "GPS previo: primera señal en "
+                                + (SystemClock.elapsedRealtime() - previoInicioMs) / 1000 + " s (precisión "
+                                + (l.hasAccuracy() ? (int) l.getAccuracy() : -1) + " m)");
+                    }
+                    previoMs = SystemClock.elapsedRealtime();
+                    previoAcc = l.hasAccuracy() ? l.getAccuracy() : 99;
+                }
+                @Override public void onStatusChanged(String p, int status, Bundle extras) { }
+                @Override public void onProviderEnabled(String p) { }
+                @Override public void onProviderDisabled(String p) { }
+            };
+            previoMs = 0;
+            previoAcc = -1;
+            previoInicioMs = SystemClock.elapsedRealtime();
+            lmPrevio.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, escuchaPrevia);
+        } catch (Exception e) {
+            escuchaPrevia = null;
+            Diag.log(this, "No pude buscar la señal GPS antes de empezar: " + e);
+        }
+    }
+
+    private void detenerPrevia() {
+        if (escuchaPrevia == null) return;
+        try {
+            lmPrevio.removeUpdates(escuchaPrevia);
+        } catch (Exception ignorar) { }
+        escuchaPrevia = null;
+        previoMs = 0;
+        previoAcc = -1;
+    }
+
     private void empezar() {
         List<String> faltan = new ArrayList<>();
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
@@ -513,6 +601,7 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] permisos, int[] resultados) {
         super.onRequestPermissionsResult(code, permisos, resultados);
+        if (code == 2) return; // permiso pedido desde el aviso del GPS: no empieza la caminata
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             lanzar(TrackingService.A_START);
         } else {
@@ -539,6 +628,7 @@ public class MainActivity extends Activity {
                     .show();
             return;
         }
+        detenerPrevia();
         try {
             startForegroundService(new Intent(this, TrackingService.class).setAction(accion));
         } catch (Exception e) {
@@ -766,7 +856,7 @@ public class MainActivity extends Activity {
     private String cabecera() {
         boolean loc = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
         boolean notif = getSystemService(NotificationManager.class).areNotificationsEnabled();
-        return "Mi Caminata 1.6 · " + Build.MANUFACTURER + " " + Build.MODEL
+        return "Mi Caminata 1.7 · " + Build.MANUFACTURER + " " + Build.MODEL
                 + " · Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")"
                 + "\nPermiso de ubicación: " + (loc ? "sí" : "NO")
                 + " · GPS del celular: " + (gpsPrendido() ? "prendido" : "APAGADO")

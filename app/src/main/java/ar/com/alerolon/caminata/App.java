@@ -21,7 +21,7 @@ public class App extends Application {
     public void onCreate() {
         super.onCreate();
         instalarRegistroDeErrores(this);
-        Diag.log(this, "— Arranca el proceso de la app (v1.6, pid " + android.os.Process.myPid() + ")");
+        Diag.log(this, "— Arranca el proceso de la app (v1.7, pid " + android.os.Process.myPid() + ")");
         registrarCierresAnteriores(this);
     }
 
